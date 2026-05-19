@@ -48,6 +48,8 @@ Stack stackUndo;
 
 karyawanPTB *insertBST(karyawanPTB *root, int nip, const char *nama, const char *divisi);
 karyawanPTB *cariBST(karyawanPTB *root, int nip);
+karyawanPTB* deleteBST(karyawanPTB* root, int nip, bool &found);
+karyawanPTB* minValueNode(karyawanPTB* node);
 void inOrderBST(karyawanPTB *root);
 bool isEmptyQueue(Queue* q);
 void enQueue(Queue* q, int nip, const char* nama);
@@ -59,6 +61,8 @@ HistoryLog pop(Stack* s);
 void tambahKaryawan();
 void tampilKaryawan();
 void pengajuanCuti();
+void selesaiCuti();
+void hapusKaryawan();
 void tampilkanAntrianSistem();
 
 int main() {
@@ -92,6 +96,12 @@ int main() {
             break;
         case 3:
             pengajuanCuti();
+            break;
+        case 4:
+            selesaiCuti();
+            break;
+        case 5:
+            hapusKaryawan();
             break;
         case 7:
             tampilkanAntrianSistem();
@@ -207,13 +217,50 @@ karyawanPTB *cariBST(karyawanPTB *root, int nip) {
     return cariBST(root->right, nip);
 }
 
+karyawanPTB* minValueNode(karyawanPTB* node) {
+    karyawanPTB* current = node;
+    while (current && current->left != nullptr) {
+        current = current->left;
+    }
+    return current;
+}
+
+karyawanPTB* deleteBST(karyawanPTB* root, int nip, bool &found) {
+    if (root == nullptr) return root;
+
+    if (nip < root->nip) {
+        root->left = deleteBST(root->left, nip, found);
+    } else if (nip > root->nip) {
+        root->right = deleteBST(root->right, nip, found);
+    } else {
+        found = true; 
+        if (root->left == nullptr) {
+            karyawanPTB* temp = root->right;
+            delete root;
+            return temp;
+        } else if (root->right == nullptr) {
+            karyawanPTB* temp = root->left;
+            delete root;
+            return temp;
+        }
+        karyawanPTB* temp = minValueNode(root->right);
+        root->nip = temp->nip;
+        strcpy(root->nama, temp->nama);
+        strcpy(root->divisi, temp->divisi);
+        strcpy(root->status, temp->status);
+        root->antrianKaryawan = temp->antrianKaryawan;
+        root->right = deleteBST(root->right, temp->nip, found);
+    }
+    return root;
+}
+
 void inOrderBST(karyawanPTB *root) {
     if (root != nullptr) {
         inOrderBST(root->left);
         cout << left << setw(10) << root->nip 
-             << setw(20) << root->nama 
-             << setw(15) << root->divisi 
-             << setw(15) << root->status << endl; // [cite: 12]
+             << setw(30) << root->nama 
+             << setw(25) << root->divisi 
+             << setw(15) << root->status << endl;
         inOrderBST(root->right);
     }
 }
@@ -243,11 +290,11 @@ void tampilKaryawan() {
         system("pause");
         return;
     }
-    cout << "--------------------------------------------------------" << endl;
-    cout << left << setw(10) << "NIP" << setw(20) << "Nama" << setw(15) << "Divisi" << setw(15) << "Status" << endl; // [cite: 12]
-    cout << "--------------------------------------------------------" << endl;
+    cout << "----------------------------------------------------------------------------" << endl;
+    cout << left << setw(10) << "NIP" << setw(30) << "Nama" << setw(25) << "Divisi" << setw(15) << "Status" << endl;
+    cout << "----------------------------------------------------------------------------" << endl;
     inOrderBST(rootKaryawan);
-    cout << "--------------------------------------------------------" << endl;
+    cout << "----------------------------------------------------------------------------" << endl;
     system("pause");
 }
 
@@ -266,13 +313,13 @@ void pengajuanCuti() {
     if (strcmp(karyawan->status, "Tidak Cuti") == 0) { 
         strcpy(karyawan->status, "Cuti");
         push(&stackUndo, "PENGAJUAN", nip, false); 
-        cout << "Pengajuan cuti berhasil" << endl; 
+        cout << "[MESSAGE] Pengajuan cuti berhasil" << endl; 
     } 
     else { 
         enQueue(&(karyawan->antrianKaryawan), nip, karyawan->nama);
         enQueue(&antrianGlobalCuti, nip, karyawan->nama); 
         push(&stackUndo, "PENGAJUAN", nip, true); 
-        cout << "Karyawan sedang cuti, pengajuan masuk ke dalam antrian" << endl; 
+        cout << "[MESSAGE] Karyawan sedang cuti, pengajuan masuk ke dalam antrian" << endl; 
     }
     system("pause");
 }
@@ -283,25 +330,26 @@ void selesaiCuti() {
 
     karyawanPTB *karyawan = cariBST(rootKaryawan, nip);
     if (karyawan == nullptr) {
-        cout << "Karyawan tidak ditemukan!" << endl;
+        cout << "[MESSAGE] Karyawan tidak ditemukan!" << endl;
         return;
     }
 
     if (strcmp(karyawan->status, "Tidak Cuti") == 0) {
-        cout << "Karyawan memang sedang tidak dalam masa cuti." << endl;
+        cout << "[MESSAGE] Karyawan memang sedang tidak dalam masa cuti." << endl;
+        system("pause");
         return;
     }
 
-    cout << "Cuti berhasil diselesaikan" << endl; // [cite: 20]
+    cout << "Cuti berhasil diselesaikan" << endl;
 
     if (!isEmptyQueue(&(karyawan->antrianKaryawan))) {
-        dequeue(&(karyawan->antrianKaryawan));
+        deQueue(&(karyawan->antrianKaryawan));
         
         // Memfilter antrian global gaya prosedural
         Queue tempQueue;
         bool skipped = false;
         while (!isEmptyQueue(&antrianGlobalCuti)) {
-            karyawanQueue node = dequeue(&antrianGlobalCuti);
+            karyawanQueue node = deQueue(&antrianGlobalCuti);
             if (node.nip == nip && !skipped) {
                 skipped = true; 
             } else {
@@ -312,12 +360,28 @@ void selesaiCuti() {
 
         strcpy(karyawan->status, "Cuti");
         push(&stackUndo, "SELESAI", nip, true); 
-        cout << "Pengajuan cuti berikutnya langsung diproses dari antrian" << endl; // [cite: 20]
+        cout << "[MESSAGE] Pengajuan cuti berikutnya langsung diproses dari antrian" << endl;
     }
     else {
         strcpy(karyawan->status, "Tidak Cuti");
         push(&stackUndo, "SELESAI", nip, false); 
     }
+    system("pause");
+}
+
+void hapusKaryawan() {
+    int nip;
+    cout << "Masukkan NIP Karyawan yang ingin dihapus: "; cin >> nip;
+    
+    bool found = false;
+    rootKaryawan = deleteBST(rootKaryawan, nip, found);
+    
+    if (found) {
+        cout << "Data karyawan berhasil dihapus" << endl;
+    } else {
+        cout << "Karyawan tidak ditemukan!" << endl;
+    }
+    system("pause");
 }
 
 void tampilkanAntrianSistem() {
