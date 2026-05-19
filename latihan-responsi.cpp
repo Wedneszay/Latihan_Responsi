@@ -1,6 +1,7 @@
 #include <iostream>
 #include <stdio.h>
 #include <cstring>
+#include <iomanip>
 using namespace std;
 
 struct karyawanQueue {
@@ -10,8 +11,8 @@ struct karyawanQueue {
 };
 
 struct Queue {
-    Queue *front = nullptr;
-    Queue *rear = nullptr;
+    karyawanQueue *front = nullptr;
+    karyawanQueue *rear = nullptr;
 };
 
 struct karyawanPTB {
@@ -25,18 +26,47 @@ struct karyawanPTB {
     
 };
 
+struct HistoryLog {
+    char jenisAksi[15]; // "PENGAJUAN" atau "SELESAI"
+    int nipKaryawan;
+    bool masukAntrianGlobal; 
+};
+
+struct StackNode {
+    HistoryLog log;
+    StackNode* next;
+};
+
+struct Stack {
+    StackNode* top = nullptr;
+};
+
 
 karyawanPTB *rootKaryawan = nullptr;
+Queue antrianGlobalCuti;
+Stack stackUndo;
 
-karyawanPTB *insertBST (karyawanPTB *root, int nip, const char *nama, const char *divisi);
+karyawanPTB *insertBST(karyawanPTB *root, int nip, const char *nama, const char *divisi);
 karyawanPTB *cariBST(karyawanPTB *root, int nip);
+void inOrderBST(karyawanPTB *root);
+bool isEmptyQueue(Queue* q);
+void enQueue(Queue* q, int nip, const char* nama);
+void tampilkanAntrian(Queue* q);
+karyawanQueue dequeue(Queue* q);
+bool isEmptyStack(Stack* s);
+void push(Stack* s, const char* jenis, int nip, bool antrian);
+HistoryLog pop(Stack* s);
 void tambahKaryawan();
+void tampilKaryawan();
+void pengajuanCuti();
+void tampilkanAntrianSistem();
 
 int main() {
     int pilihan;
     bool menu = false;
 
     while (!menu) {
+        system("cls");
         cout << "\n=========================================" << endl;
         cout << "   SISTEM MANAJEMEN KARYAWAN PT. SYUDUDU   " << endl;
         cout << "=========================================" << endl;
@@ -58,13 +88,94 @@ int main() {
             tambahKaryawan();
             break;
         case 2:
-            //tampilkanKaryawan();
+            tampilKaryawan();
+            break;
+        case 3:
+            pengajuanCuti();
+            break;
+        case 7:
+            tampilkanAntrianSistem();
+            break;
+        case 0:
+            menu = true;
             break;
         default:
             break;
         }
     }
     
+}
+
+bool isEmptyQueue(Queue *antrian) {
+    return antrian->front == nullptr;
+}
+
+void enQueue(Queue *antrian, int nip, const char* nama) {
+    karyawanQueue *newNode = new karyawanQueue;
+    newNode->nip = nip;
+    strcpy(newNode->nama, nama); // Menyalin char array
+    newNode->next = nullptr;
+
+    if (isEmptyQueue(antrian)) {
+        antrian->front = antrian->rear = newNode;
+    }
+    else {
+        antrian->rear->next = newNode;
+        antrian->rear = newNode;
+    }
+}
+
+karyawanQueue deQueue(Queue *antrian) {
+    if (isEmptyQueue(antrian)) {
+        karyawanQueue emptyNode = {0, "", nullptr};
+        return emptyNode;
+    }
+    karyawanQueue *temp = antrian->front;
+    karyawanQueue dataTerdepan = *(antrian->front);
+    
+    antrian->front = antrian->front->next;
+    if (antrian->front == nullptr) {
+        antrian->rear = nullptr;
+    }
+    delete temp;
+    return dataTerdepan;
+}
+
+void tampilkanAntrian(Queue *antrian) {
+    if (isEmptyQueue(antrian)) {
+        cout << "Antrian kosong" << endl; 
+        return;
+    }
+    karyawanQueue *temp = antrian->front;
+    while (temp != nullptr) {
+        cout << "[" << temp->nama << "] menunggu giliran cuti" << endl; 
+        temp = temp->next;
+    }
+}
+
+bool isEmptyStack(Stack* s) {
+    return s->top == nullptr;
+}
+
+void push(Stack* s, const char* jenis, int nip, bool antrian) {
+    StackNode *newNode = new StackNode;
+    strcpy(newNode->log.jenisAksi, jenis);
+    newNode->log.nipKaryawan = nip;
+    newNode->log.masukAntrianGlobal = antrian;
+    newNode->next = s->top;
+    s->top = newNode;
+}
+
+HistoryLog pop(Stack* s) {
+    if (isEmptyStack(s)) {
+        HistoryLog emptyLog = {"", 0, false};
+        return emptyLog;
+    }
+    StackNode* temp = s->top;
+    HistoryLog dataTop = s->top->log;
+    s->top = s->top->next;
+    delete temp;
+    return dataTop;
 }
 
 karyawanPTB *insertBST(karyawanPTB *root, int nip, const char *nama, const char *divisi) {
@@ -96,6 +207,17 @@ karyawanPTB *cariBST(karyawanPTB *root, int nip) {
     return cariBST(root->right, nip);
 }
 
+void inOrderBST(karyawanPTB *root) {
+    if (root != nullptr) {
+        inOrderBST(root->left);
+        cout << left << setw(10) << root->nip 
+             << setw(20) << root->nama 
+             << setw(15) << root->divisi 
+             << setw(15) << root->status << endl; // [cite: 12]
+        inOrderBST(root->right);
+    }
+}
+
 void tambahKaryawan() {
     int nip;
     char nama[50], divisi[50];
@@ -112,5 +234,51 @@ void tambahKaryawan() {
         rootKaryawan = insertBST(rootKaryawan, nip, nama, divisi);
         cout << "[MESSAGE] Data karyawan berhasil ditambahkan!" << endl;
     }
+    system("pause");
+}
+
+void tampilKaryawan() {
+    if (rootKaryawan == nullptr) {
+        cout << "[MESSAGE] Data masih kosong!" << endl;
+        system("pause");
+        return;
+    }
+    cout << "--------------------------------------------------------" << endl;
+    cout << left << setw(10) << "NIP" << setw(20) << "Nama" << setw(15) << "Divisi" << setw(15) << "Status" << endl; // [cite: 12]
+    cout << "--------------------------------------------------------" << endl;
+    inOrderBST(rootKaryawan);
+    cout << "--------------------------------------------------------" << endl;
+    system("pause");
+}
+
+void pengajuanCuti() {
+    int nip;
+    cout << "Masukkan NIP Karyawan yang mengajukan cuti: "; cin >> nip;
     
+    karyawanPTB *karyawan = cariBST(rootKaryawan, nip);
+    if (karyawan == nullptr) {
+        cout << "[MESSAGE] Karyawan tidak ditemukan!" << endl;
+        system("pause");
+        return;
+    }
+
+    // Menggunakan strcmp() untuk membandingkan char array
+    if (strcmp(karyawan->status, "Tidak Cuti") == 0) { 
+        strcpy(karyawan->status, "Cuti");
+        push(&stackUndo, "PENGAJUAN", nip, false); 
+        cout << "Pengajuan cuti berhasil" << endl; 
+    } 
+    else { 
+        enQueue(&(karyawan->antrianKaryawan), nip, karyawan->nama);
+        enQueue(&antrianGlobalCuti, nip, karyawan->nama); 
+        push(&stackUndo, "PENGAJUAN", nip, true); 
+        cout << "Karyawan sedang cuti, pengajuan masuk ke dalam antrian" << endl; 
+    }
+    system("pause");
+}
+
+void tampilkanAntrianSistem() {
+    cout << "--- Daftar Antrian Cuti Global ---" << endl;
+    tampilkanAntrian(&antrianGlobalCuti);
+    system("pause");
 }
