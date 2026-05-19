@@ -63,6 +63,7 @@ void tampilKaryawan();
 void pengajuanCuti();
 void selesaiCuti();
 void hapusKaryawan();
+void undoAksi();
 void tampilkanAntrianSistem();
 
 int main() {
@@ -102,6 +103,9 @@ int main() {
             break;
         case 5:
             hapusKaryawan();
+            break;
+        case 6:
+            undoAksi();
             break;
         case 7:
             tampilkanAntrianSistem();
@@ -380,6 +384,61 @@ void hapusKaryawan() {
         cout << "Data karyawan berhasil dihapus" << endl;
     } else {
         cout << "Karyawan tidak ditemukan!" << endl;
+    }
+    system("pause");
+}
+
+void undoAksi() {
+    if (isEmptyStack(&stackUndo)) {
+        cout << "Tidak ada aksi untuk di-undo" << endl;
+        return;
+    }
+
+    HistoryLog lastLog = pop(&stackUndo);
+    karyawanPTB *karyawan = cariBST(rootKaryawan, lastLog.nipKaryawan);
+
+    if (karyawan == nullptr && lastLog.nipKaryawan != 0) {
+        cout << "Gagal Undo: Data karyawan terkait sudah dihapus dari sistem." << endl;
+        return;
+    }
+
+    if (strcmp(lastLog.jenisAksi, "PENGAJUAN") == 0) {
+        if (lastLog.masukAntrianGlobal) {
+            Queue tempGlobal;
+            while (!isEmptyQueue(&antrianGlobalCuti)) {
+                karyawanQueue node = deQueue(&antrianGlobalCuti);
+                if (node.nip == lastLog.nipKaryawan && isEmptyQueue(&antrianGlobalCuti)) {
+                    // Skip entri terakhir milik karyawan ini
+                } else {
+                    enQueue(&tempGlobal, node.nip, node.nama);
+                }
+            }
+            antrianGlobalCuti = tempGlobal;
+
+            Queue tempPersonal;
+            while (!isEmptyQueue(&(karyawan->antrianKaryawan))) {
+                karyawanQueue node = deQueue(&(karyawan->antrianKaryawan));
+                if (node.nip == lastLog.nipKaryawan && isEmptyQueue(&(karyawan->antrianKaryawan))) {
+                    // Skip entri terakhir
+                } else {
+                    enQueue(&tempPersonal, node.nip, node.nama);
+                }
+            }
+            karyawan->antrianKaryawan = tempPersonal;
+        } else {
+            strcpy(karyawan->status, "Tidak Cuti");
+        }
+        cout << "Undo: Status cuti karyawan dibatalkan" << endl;
+
+    } else if (strcmp(lastLog.jenisAksi, "SELESAI") == 0) {
+        if (lastLog.masukAntrianGlobal) {
+            enQueue(&(karyawan->antrianKaryawan), karyawan->nip, karyawan->nama);
+            enQueue(&antrianGlobalCuti, karyawan->nip, karyawan->nama);
+            strcpy(karyawan->status, "Cuti");
+        } else {
+            strcpy(karyawan->status, "Cuti");
+        }
+        cout << "Undo: Status cuti karyawan dikembalikan menjadi cuti" << endl;
     }
     system("pause");
 }
